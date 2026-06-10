@@ -1,0 +1,48 @@
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: task_postgres_db
+    environment:
+      POSTGRES_USER: manager_admin
+      POSTGRES_PASSWORD: SecurePassword2026
+      POSTGRES_DB: task_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_task_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - task_network
+
+  backend:
+    build: 
+        context: ./backend
+        network: host
+    container_name: task_backend_api
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=db
+      - DB_USER=manager_admin
+      - DB_PASSWORD=SecurePassword2026
+      - DB_NAME=task_db
+      - DB_PORT=5432
+      - DB_SSLMODE=disable
+      - PORT=8080
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - task_network
+
+volumes:
+  postgres_task_data:
+
+networks:
+  task_network:
+    driver: bridge
