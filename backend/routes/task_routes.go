@@ -2,6 +2,7 @@ package routes
 
 import (
 	"task-manager/controllers"
+	"task-manager/middleware"
 	"task-manager/repository"
 
 	"github.com/gin-gonic/gin"
@@ -13,10 +14,22 @@ func RegisterTaskRoutes(router *gin.Engine) {
 
 	v1 := router.Group("/api/v1")
 	{
-		v1.POST("/tasks", taskController.CreateTask)
-		v1.GET("/tasks", taskController.ListTasks)
-		v1.GET("/tasks/:id", taskController.GetTaskByID)
-		v1.PATCH("/tasks/:id", taskController.UpdateTask)
-		v1.DELETE("/tasks/:id", taskController.DeleteTask)
+		// Public Authentication Endpoints
+		auth := v1.Group("/auth")
+		{
+			auth.POST("/register", controllers.Register)
+			auth.POST("/login", controllers.Login)
+		}
+
+		// Private Guarded Endpoints (Requires valid Bearer JWT header)
+		tasks := v1.Group("/tasks")
+		tasks.Use(middleware.AuthRequired())
+		{
+			tasks.POST("", taskController.CreateTask)
+			tasks.GET("", taskController.ListTasks)
+			tasks.GET("/:id", taskController.GetTaskByID)
+			tasks.PATCH("/:id", taskController.UpdateTask)
+			tasks.DELETE("/:id", taskController.DeleteTask)
+		}
 	}
 }

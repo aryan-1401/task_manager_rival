@@ -9,10 +9,10 @@ import (
 
 type TaskRepository interface {
 	Create(task *models.Task) error
-	GetAll(statusFilter string, search string, limit int, offset int) ([]models.Task, error)
-	GetByID(id uint) (*models.Task, error)
+	GetAll(userID uint, statusFilter string, search string, limit int, offset int) ([]models.Task, error)
+	GetByID(id uint, userID uint) (*models.Task, error)
 	Update(task *models.Task) error
-	Delete(id uint) error
+	Delete(id uint, userID uint) error
 }
 
 type taskRepositoryImpl struct {
@@ -27,9 +27,9 @@ func (r *taskRepositoryImpl) Create(task *models.Task) error {
 	return r.db.Create(task).Error
 }
 
-func (r *taskRepositoryImpl) GetAll(statusFilter string, search string, limit int, offset int) ([]models.Task, error) {
+func (r *taskRepositoryImpl) GetAll(userID uint, statusFilter string, search string, limit int, offset int) ([]models.Task, error) {
 	var tasks []models.Task
-	query := r.db.Model(&models.Task{})
+	query := r.db.Model(&models.Task{}).Where("user_id = ?", userID) // Enforce user isolation
 
 	if statusFilter != "" {
 		query = query.Where("status = ?", statusFilter)
@@ -42,9 +42,10 @@ func (r *taskRepositoryImpl) GetAll(statusFilter string, search string, limit in
 	return tasks, err
 }
 
-func (r *taskRepositoryImpl) GetByID(id uint) (*models.Task, error) {
+func (r *taskRepositoryImpl) GetByID(id uint, userID uint) (*models.Task, error) {
 	var task models.Task
-	err := r.db.First(&task, id).Error
+	// Validates task ID and limits scope to the authorized owner
+	err := r.db.Where("id = ? AND user_id = ?", id, userID).First(&task).Error
 	if err != nil {
 		return nil, err
 	}
@@ -55,6 +56,6 @@ func (r *taskRepositoryImpl) Update(task *models.Task) error {
 	return r.db.Save(task).Error
 }
 
-func (r *taskRepositoryImpl) Delete(id uint) error {
-	return r.db.Delete(&models.Task{}, id).Error
+func (r *taskRepositoryImpl) Delete(id uint, userID uint) error {
+	return r.db.Where("id = ? AND user_id = ?", id, userID).Delete(&models.Task{}).Error
 }
